@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  magun-live:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: magun-live
+    restart: unless-stopped
+    network_mode: host          # Needs host network to reach Docker daemon and manage container ports
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock   # Docker-in-Docker access for deployments
+      - ${SERVE_PATH:-$HOME}:/workspace:ro           # File browser root (read-only)
+      - /tmp/magun-deploy:/tmp/magun-deploy          # Deployment work directory
+    environment:
+      - PORT=${PORT:-4000}
+      - BASE_DOMAIN=${BASE_DOMAIN:-localhost}
+      - AUTH_TOKEN=${AUTH_TOKEN:-}
+      - SERVE_PATH=/workspace
+      - DEPLOY_PORT_MIN=${DEPLOY_PORT_MIN:-40000}
+      - DEPLOY_PORT_MAX=${DEPLOY_PORT_MAX:-49999}
+      - DEFAULT_TTL=${DEFAULT_TTL:-7200}
+      - DEPLOY_WORK_DIR=/tmp/magun-deploy
+    ports:
+      - "${PORT:-4000}:${PORT:-4000}"

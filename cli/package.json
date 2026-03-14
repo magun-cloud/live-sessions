@@ -1,0 +1,12 @@
+{
+  "name": "@magun/mdeploy",
+  "version": "1.0.0",
+  "description": "Deploy apps to magun-live-sessions with a single command",
+  "bin": {
+    "mdeploy": "./bin/mdeploy.js"
+  },
+  "keywords": ["deploy", "magun", "self-hosted", "tunnel"],
+  "engines": {
+    "node": ">=18"
+  }
+}
