@@ -8,7 +8,9 @@ function renderTerminal() {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>magun-shell</title>
+<title>shell — magun</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css"/>
 <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"></script>
@@ -16,171 +18,283 @@ function renderTerminal() {
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
-  --bg:#0d1117;--bg2:#161b22;--bg3:#21262d;
-  --border:#30363d;--text:#c9d1d9;--muted:#8b949e;
-  --accent:#7c3aed;--green:#3fb950;--yellow:#d29922;--red:#f85149;
+  --ink:    #0C0C0C;
+  --ink2:   #111111;
+  --ink3:   #181818;
+  --wire:   #202020;
+  --wire2:  #2A2A2A;
+  --ash:    #5A5A5A;
+  --fog:    #888880;
+  --paper:  #D4D0C8;
+  --copper: #BF8040;
+  --signal: #5A9E6A;
+  --fault:  #9E4A4A;
 }
-html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'SF Mono','Fira Code',Consolas,monospace}
-/* Layout */
+
+html,body{
+  height:100%;overflow:hidden;
+  background:var(--ink);color:var(--paper);
+  font-family:'IBM Plex Mono',monospace;
+}
+
+/* ── Layout ─────────────────────────────────────────────── */
 .layout{display:flex;flex-direction:column;height:100vh}
-/* Header */
+
+/* ── Reconnect banner ───────────────────────────────────── */
+.banner{
+  background:#120D05;border-bottom:1px solid #3A2A10;
+  padding:5px 14px;font-size:11px;color:#A07030;
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;letter-spacing:.03em;
+}
+.banner.hidden{display:none}
+.banner-retry{
+  background:none;border:1px solid #3A2A10;color:#A07030;
+  padding:2px 10px;cursor:pointer;font-family:inherit;font-size:11px;
+}
+.banner-retry:hover{border-color:#A07030}
+
+/* ── Header ─────────────────────────────────────────────── */
 .header{
-  display:flex;align-items:center;gap:10px;padding:0 12px;height:42px;
-  background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0;
-  font-size:13px;user-select:none;
+  display:flex;align-items:center;
+  padding:0 14px;height:36px;
+  background:var(--ink2);
+  border-bottom:1px solid var(--wire);
+  flex-shrink:0;user-select:none;gap:0;
 }
-.logo{color:var(--accent);font-weight:700;font-size:14px;letter-spacing:-0.3px;white-space:nowrap}
-.dot{width:8px;height:8px;border-radius:50%;background:#555;flex-shrink:0;transition:background .3s}
-.dot.online{background:var(--green)}
-.dot.connecting{background:var(--yellow);animation:pulse 1.2s infinite}
-.cwd{color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
-.header-btns{display:flex;gap:6px;flex-shrink:0}
-.hbtn{
-  background:none;border:1px solid var(--border);color:var(--muted);
-  padding:4px 10px;border-radius:5px;cursor:pointer;font-size:11px;
-  font-family:inherit;white-space:nowrap;
+.brand{
+  font-size:11px;font-weight:500;color:var(--ash);
+  letter-spacing:.12em;text-transform:uppercase;
+  padding-right:14px;border-right:1px solid var(--wire2);
+  white-space:nowrap;flex-shrink:0;
 }
-.hbtn:hover{border-color:#555;color:var(--text)}
-.hbtn.active{border-color:var(--accent);color:var(--accent)}
-/* Main area */
+.status-pill{
+  display:flex;align-items:center;gap:7px;
+  padding:0 14px;border-right:1px solid var(--wire2);
+  flex-shrink:0;height:100%;
+}
+.sig{
+  font-size:15px;line-height:1;color:var(--ash);
+  transition:color .3s;
+}
+.sig.online{color:var(--signal)}
+.sig.connecting{color:var(--copper);animation:blink .9s step-end infinite}
+.sig.offline{color:var(--fault)}
+.cwd{
+  flex:1;min-width:0;
+  font-size:11px;color:var(--fog);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  padding:0 14px;
+  letter-spacing:.01em;
+}
+.nav{display:flex;align-items:center;gap:1px;flex-shrink:0}
+.nbtn{
+  background:none;border:none;
+  color:var(--ash);padding:0 10px;height:36px;
+  cursor:pointer;font-family:inherit;font-size:11px;
+  letter-spacing:.06em;text-transform:uppercase;
+  text-decoration:none;display:flex;align-items:center;
+  border-left:1px solid var(--wire2);
+  transition:color .15s,background .15s;
+}
+.nbtn:hover{color:var(--paper);background:var(--ink3)}
+.nbtn.active{color:var(--copper)}
+
+/* ── Main ───────────────────────────────────────────────── */
 .main{display:flex;flex:1;overflow:hidden}
-/* Sidebar */
+
+/* ── Sidebar ────────────────────────────────────────────── */
 .sidebar{
-  width:220px;background:var(--bg2);border-right:1px solid var(--border);
-  display:flex;flex-direction:column;flex-shrink:0;overflow:hidden;
-  transition:width .2s ease;
+  width:210px;background:var(--ink2);
+  border-right:1px solid var(--wire);
+  display:flex;flex-direction:column;flex-shrink:0;
+  overflow:hidden;transition:width .18s ease;
 }
-.sidebar.hidden{width:0}
-.sidebar-header{
-  padding:8px 12px;font-size:10px;color:var(--muted);text-transform:uppercase;
-  letter-spacing:.08em;border-bottom:1px solid var(--border);
-  display:flex;justify-content:space-between;align-items:center;flex-shrink:0;
+.sidebar.hidden{width:0;border-right:none}
+.sb-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 10px;height:30px;
+  border-bottom:1px solid var(--wire);flex-shrink:0;
 }
-.sidebar-header span{cursor:pointer;padding:2px 6px;border-radius:3px}
-.sidebar-header span:hover{background:var(--bg3)}
-.file-tree{flex:1;overflow-y:auto;overflow-x:hidden;padding:4px 0;font-size:12.5px}
-.file-tree::-webkit-scrollbar{width:4px}
-.file-tree::-webkit-scrollbar-track{background:transparent}
-.file-tree::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.sb-label{font-size:10px;color:var(--ash);letter-spacing:.1em;text-transform:uppercase}
+.sb-refresh{
+  background:none;border:none;color:var(--ash);
+  cursor:pointer;font-size:13px;padding:2px 4px;
+  line-height:1;font-family:inherit;
+}
+.sb-refresh:hover{color:var(--paper)}
+.file-tree{
+  flex:1;overflow-y:auto;overflow-x:hidden;
+  padding:3px 0;font-size:12px;
+}
+.file-tree::-webkit-scrollbar{width:3px}
+.file-tree::-webkit-scrollbar-thumb{background:var(--wire2)}
+
 .tree-node{
-  display:flex;align-items:center;gap:5px;padding:3px 8px 3px calc(8px + var(--depth,0)*14px);
-  cursor:pointer;color:#bbb;white-space:nowrap;overflow:hidden;min-width:0;
+  display:flex;align-items:center;gap:6px;
+  padding:3px 10px 3px calc(10px + var(--depth,0)*13px);
+  cursor:pointer;color:var(--fog);
+  white-space:nowrap;overflow:hidden;min-width:0;
+  border-left:2px solid transparent;
 }
-.tree-node:hover{background:var(--bg3);color:var(--text)}
-.tree-node.selected{background:#1f3357;color:#79c0ff}
-.tree-node .icon{flex-shrink:0;font-size:12px;width:14px;text-align:center}
-.tree-node .name{overflow:hidden;text-overflow:ellipsis}
-/* Terminal */
-.term-wrap{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
-#terminal{flex:1;padding:6px 8px;overflow:hidden}
+.tree-node:hover{background:var(--ink3);color:var(--paper)}
+.tree-node.selected{
+  background:var(--ink3);color:var(--paper);
+  border-left-color:var(--copper);
+}
+.tree-node .glyph{flex-shrink:0;width:10px;font-size:10px;color:var(--ash)}
+.tree-node .name{overflow:hidden;text-overflow:ellipsis;font-size:12px}
+
+/* ── Terminal area ──────────────────────────────────────── */
+.term-wrap{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--ink)}
+#terminal{flex:1;padding:4px 6px;overflow:hidden}
 #terminal .xterm{height:100%}
 #terminal .xterm-viewport{overflow-y:hidden !important}
-/* Mobile key bar */
+
+/* ── Mobile keybar ──────────────────────────────────────── */
 .keybar{
-  display:flex;gap:4px;padding:6px 8px;overflow-x:auto;flex-shrink:0;
-  background:var(--bg2);border-top:1px solid var(--border);
+  display:flex;align-items:center;gap:3px;
+  padding:5px 6px;overflow-x:auto;flex-shrink:0;
+  background:var(--ink2);border-top:1px solid var(--wire);
 }
 .keybar::-webkit-scrollbar{height:0}
 .kbtn{
-  background:var(--bg3);border:1px solid var(--border);color:#ccc;
-  padding:7px 12px;border-radius:6px;cursor:pointer;font-size:12px;
-  white-space:nowrap;flex-shrink:0;font-family:inherit;
+  background:var(--ink3);
+  border:1px solid var(--wire2);
+  border-bottom:2px solid var(--wire2);
+  color:var(--fog);
+  padding:6px 11px;
+  cursor:pointer;font-size:11px;
+  white-space:nowrap;flex-shrink:0;
+  font-family:inherit;
+  letter-spacing:.03em;
   -webkit-tap-highlight-color:transparent;
+  transition:color .1s;
 }
-.kbtn:active{background:#3d3d3d;color:#fff}
-/* File viewer modal */
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:200;backdrop-filter:blur(2px)}
+.kbtn:hover{color:var(--paper);border-color:#3A3A3A;border-bottom-color:#3A3A3A}
+.kbtn:active{
+  background:#1E1E1E;
+  border-bottom-width:1px;
+  transform:translateY(1px);
+  color:var(--paper);
+}
+
+/* ── File viewer modal ──────────────────────────────────── */
+.modal{
+  position:fixed;inset:0;
+  background:rgba(0,0,0,.82);
+  display:flex;align-items:center;justify-content:center;
+  z-index:200;
+}
 .modal.hidden{display:none}
 .modal-inner{
-  background:var(--bg2);border:1px solid var(--border);border-radius:10px;
-  width:min(92vw,900px);height:min(85vh,700px);display:flex;flex-direction:column;overflow:hidden;
+  background:var(--ink2);border:1px solid var(--wire2);
+  width:min(92vw,900px);height:min(85vh,700px);
+  display:flex;flex-direction:column;overflow:hidden;
 }
 .modal-header{
   display:flex;align-items:center;justify-content:space-between;
-  padding:10px 16px;border-bottom:1px solid var(--border);
+  padding:0 14px;height:34px;
+  border-bottom:1px solid var(--wire);flex-shrink:0;
 }
-.modal-title{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-.modal-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;padding:0 4px;line-height:1}
-.modal-close:hover{color:var(--text)}
+.modal-title{font-size:11px;color:var(--fog);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.modal-close{
+  background:none;border:none;color:var(--ash);
+  cursor:pointer;font-size:16px;padding:0 2px;line-height:1;
+  margin-left:8px;font-family:inherit;
+}
+.modal-close:hover{color:var(--paper)}
 .modal-body{flex:1;overflow:auto}
-.modal-body pre{padding:16px;font-size:12.5px;line-height:1.6;color:var(--text);tab-size:2;white-space:pre;font-family:inherit}
-/* Toast */
+.modal-body::-webkit-scrollbar{width:4px}
+.modal-body::-webkit-scrollbar-thumb{background:var(--wire2)}
+.modal-body pre{
+  padding:16px;font-size:12px;line-height:1.65;
+  color:var(--paper);tab-size:2;white-space:pre;
+  font-family:inherit;
+}
+
+/* ── Toast ──────────────────────────────────────────────── */
 .toast{
-  position:fixed;bottom:80px;left:50%;transform:translateX(-50%);
-  background:#333;color:#fff;padding:8px 16px;border-radius:6px;font-size:12px;
-  opacity:0;transition:opacity .3s;pointer-events:none;z-index:300;
+  position:fixed;bottom:72px;left:50%;transform:translateX(-50%);
+  background:var(--ink3);border:1px solid var(--wire2);
+  color:var(--fog);padding:7px 14px;font-size:11px;
+  opacity:0;transition:opacity .25s;pointer-events:none;z-index:300;
+  letter-spacing:.03em;
 }
 .toast.show{opacity:1}
-/* Connection banner */
-.banner{
-  background:#1a1207;border-bottom:1px solid var(--yellow);
-  padding:6px 12px;font-size:12px;color:var(--yellow);
-  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
-}
-.banner.hidden{display:none}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
-/* Mobile */
+
+/* ── Animations ─────────────────────────────────────────── */
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* ── Mobile ─────────────────────────────────────────────── */
 @media(max-width:640px){
   .sidebar{display:none}
   .sidebar.mobile-show{
     display:flex;position:fixed;left:0;top:0;bottom:0;z-index:100;
-    width:80vw;max-width:280px;border-right:1px solid var(--border);
-    box-shadow:4px 0 20px rgba(0,0,0,.6);
+    width:78vw;max-width:270px;
+    border-right:1px solid var(--wire2);
+    box-shadow:8px 0 32px rgba(0,0,0,.8);
   }
-  .logo{font-size:13px}
-  .hbtn{padding:4px 8px}
+  .brand{display:none}
+  .status-pill{padding:0 10px}
+  .nbtn{padding:0 8px;font-size:10px}
 }
 </style>
 </head>
 <body>
 <div class="layout">
   <div class="banner hidden" id="banner">
-    <span id="banner-msg">Reconnecting...</span>
-    <button class="hbtn" onclick="reconnect()">Retry</button>
+    <span id="banner-msg">connection lost — retrying</span>
+    <button class="banner-retry" onclick="reconnect()">retry</button>
   </div>
+
   <div class="header">
-    <span class="logo">■ magun-shell</span>
-    <span class="dot connecting" id="dot"></span>
-    <span class="cwd" id="cwd">connecting...</span>
-    <div class="header-btns">
-      <button class="hbtn" id="files-btn" onclick="toggleSidebar()">Files</button>
-      <button class="hbtn" onclick="newSession()">New</button>
-      <a href="/_deploy" class="hbtn" style="text-decoration:none">Deploy</a>
+    <span class="brand">shell</span>
+    <div class="status-pill">
+      <span class="sig connecting" id="dot">█</span>
     </div>
+    <span class="cwd" id="cwd">connecting...</span>
+    <nav class="nav">
+      <button class="nbtn" id="files-btn" onclick="toggleSidebar()">files</button>
+      <button class="nbtn" onclick="newSession()">new</button>
+      <a href="/_deploy" class="nbtn">deploy</a>
+    </nav>
   </div>
+
   <div class="main">
     <div class="sidebar hidden" id="sidebar">
-      <div class="sidebar-header">
-        <span>Explorer</span>
-        <span onclick="refreshTree()" title="Refresh">↻</span>
+      <div class="sb-head">
+        <span class="sb-label">explorer</span>
+        <button class="sb-refresh" onclick="refreshTree()" title="refresh">↻</button>
       </div>
       <div class="file-tree" id="file-tree">
-        <div style="padding:12px;color:var(--muted);font-size:11px">Loading...</div>
+        <div style="padding:12px 10px;color:var(--ash);font-size:11px">loading...</div>
       </div>
     </div>
+
     <div class="term-wrap">
       <div id="terminal"></div>
     </div>
   </div>
-  <div class="keybar" id="keybar">
-    <button class="kbtn" onclick="sendKey('\\x03')">Ctrl+C</button>
-    <button class="kbtn" onclick="sendKey('\\x04')">Ctrl+D</button>
-    <button class="kbtn" onclick="sendKey('\\x1a')">Ctrl+Z</button>
-    <button class="kbtn" onclick="sendKey('\\t')">Tab</button>
-    <button class="kbtn" onclick="sendKey('\\x1b')">Esc</button>
+
+  <div class="keybar">
+    <button class="kbtn" onclick="sendKey('\\x03')">^C</button>
+    <button class="kbtn" onclick="sendKey('\\x04')">^D</button>
+    <button class="kbtn" onclick="sendKey('\\x1a')">^Z</button>
+    <button class="kbtn" onclick="sendKey('\\t')">tab</button>
+    <button class="kbtn" onclick="sendKey('\\x1b')">esc</button>
     <button class="kbtn" onclick="sendKey('\\x1b[A')">↑</button>
     <button class="kbtn" onclick="sendKey('\\x1b[B')">↓</button>
     <button class="kbtn" onclick="sendKey('\\x1b[C')">→</button>
     <button class="kbtn" onclick="sendKey('\\x1b[D')">←</button>
-    <button class="kbtn" onclick="sendKey('\\x1b[H')">Home</button>
-    <button class="kbtn" onclick="sendKey('\\x1b[F')">End</button>
-    <button class="kbtn" onclick="sendKey('\\x7f')">Del</button>
-    <button class="kbtn" onclick="sendKey('\\x0c')">Ctrl+L</button>
-    <button class="kbtn" onclick="sendKey('\\x15')">Ctrl+U</button>
+    <button class="kbtn" onclick="sendKey('\\x1b[H')">home</button>
+    <button class="kbtn" onclick="sendKey('\\x1b[F')">end</button>
+    <button class="kbtn" onclick="sendKey('\\x7f')">del</button>
+    <button class="kbtn" onclick="sendKey('\\x0c')">^L</button>
+    <button class="kbtn" onclick="sendKey('\\x15')">^U</button>
   </div>
 </div>
 
-<!-- File viewer modal -->
 <div class="modal hidden" id="modal">
   <div class="modal-inner">
     <div class="modal-header">
@@ -210,18 +324,32 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
   function initTerminal() {
     term = new Terminal({
       theme: {
-        background: '#0d1117', foreground: '#c9d1d9',
-        cursor: '#c9d1d9', cursorAccent: '#0d1117',
-        black: '#484f58', red: '#ff7b72', green: '#3fb950',
-        yellow: '#d29922', blue: '#58a6ff', magenta: '#bc8cff',
-        cyan: '#39c5cf', white: '#b1bac4',
-        brightBlack: '#6e7681', brightRed: '#ffa198', brightGreen: '#56d364',
-        brightYellow: '#e3b341', brightBlue: '#79c0ff', brightMagenta: '#d2a8ff',
-        brightCyan: '#56d4dd', brightWhite: '#f0f6fc',
+        background:    '#0C0C0C',
+        foreground:    '#D4D0C8',
+        cursor:        '#BF8040',
+        cursorAccent:  '#0C0C0C',
+        selectionBackground: 'rgba(191,128,64,0.25)',
+        black:         '#2A2A2A',
+        red:           '#B05858',
+        green:         '#5A9060',
+        yellow:        '#B09050',
+        blue:          '#5878A8',
+        magenta:       '#906878',
+        cyan:          '#508090',
+        white:         '#B8B4AC',
+        brightBlack:   '#484848',
+        brightRed:     '#C87070',
+        brightGreen:   '#78AA80',
+        brightYellow:  '#C8AA68',
+        brightBlue:    '#7098C8',
+        brightMagenta: '#B08898',
+        brightCyan:    '#70AAB8',
+        brightWhite:   '#D4D0C8',
       },
-      fontFamily: "'SF Mono', 'Fira Code', Consolas, monospace",
-      fontSize: 13.5,
-      lineHeight: 1.3,
+      fontFamily: "'IBM Plex Mono', 'JetBrains Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace",
+      fontSize: 13,
+      lineHeight: 1.35,
+      letterSpacing: 0,
       cursorBlink: true,
       cursorStyle: 'block',
       scrollback: 5000,
@@ -307,8 +435,8 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
   // ── Status helpers ────────────────────────────────────────────────────────
 
   function setStatus(s) {
-    const dot = document.getElementById('dot');
-    dot.className = 'dot ' + s;
+    const sig = document.getElementById('dot');
+    sig.className = 'sig ' + s;
   }
 
   function showBanner(msg) {
@@ -406,12 +534,13 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
 
   function getFileIcon(ext) {
     const icons = {
-      js:'⬡',ts:'⬡',jsx:'⬡',tsx:'⬡',
-      py:'⬡',rs:'⬡',go:'⬡',rb:'⬡',java:'⬡',
-      html:'◈',css:'◈',scss:'◈',
-      json:'{}',md:'📄',txt:'📄',
-      sh:'$',env:'🔑',
-      png:'🖼',jpg:'🖼',svg:'🖼',
+      js:'·',ts:'·',jsx:'·',tsx:'·',mjs:'·',cjs:'·',
+      py:'·',rs:'·',go:'·',rb:'·',java:'·',c:'·',cpp:'·',
+      html:'·',css:'·',scss:'·',sass:'·',
+      json:'·',yaml:'·',yml:'·',toml:'·',
+      md:'·',txt:'·',sh:'·',bash:'·',zsh:'·',
+      env:'·',lock:'·',gitignore:'·',
+      png:'·',jpg:'·',jpeg:'·',svg:'·',ico:'·',
       default:'·'
     };
     return icons[ext] || icons.default;
